@@ -29,11 +29,15 @@ class Command(BaseCommand):
             for table, model in [
                 ("courses", Course), ("students", Student), ("materials", Material),
             ]:
-                fields = [f.attname for f in model._meta.concrete_fields]
-                rows = source.execute(f"SELECT {', '.join(fields)} FROM {table}")
+                rows = source.execute(f"SELECT * FROM {table}")
                 count = 0
                 for row in rows:
                     values = dict(row)
+                    if model is Material:
+                        values["status"] = (
+                            Material.Status.PUBLISHED if values.pop("is_published")
+                            else Material.Status.DRAFT
+                        )
                     model.objects.update_or_create(pk=values.pop("id"), defaults=values)
                     count += 1
                 counts.append(f"{table}={count}")

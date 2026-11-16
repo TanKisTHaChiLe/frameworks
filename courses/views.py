@@ -22,9 +22,10 @@ def course_list(request):
     })
 
 
-def course_detail(request, course_id):
+def course_detail(request, course_id=None, slug=None):
     try:
-        course = Course.objects.get(pk=course_id)
+        lookup = {"slug": slug} if slug is not None else {"pk": course_id}
+        course = Course.objects.get(**lookup)
     except Course.DoesNotExist:
         return render(request, "homepage/404.html", {"object_name": "Курс"}, status=404)
     return render(request, "courses/course_detail.html", {
@@ -41,11 +42,15 @@ def statistics(request):
         minimum = 0
     rows = course_counts().annotate(
         published_count=Count(
-            "materials", filter=Q(materials__is_published=True), distinct=True,
+            "materials", filter=Q(materials__status=Material.Status.PUBLISHED),
+            distinct=True,
         ),
     ).filter(materials_count__gte=minimum).order_by("-materials_count", "name")
     totals = Material.objects.aggregate(
-        total=Count("id"), published=Count("id", filter=Q(is_published=True)),
+        total=Count("id"),
+        published=Count("id", filter=Q(status=Material.Status.PUBLISHED)),
+        drafts=Count("id", filter=Q(status=Material.Status.DRAFT)),
+        archived=Count("id", filter=Q(status=Material.Status.ARCHIVED)),
     )
     return render(request, "courses/statistics.html", {
         "statistics": rows, "minimum": minimum, "totals": totals,

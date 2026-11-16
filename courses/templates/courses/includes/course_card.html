@@ -8,7 +8,7 @@
       <p class="text-secondary mb-3">
         Материалов: {{ card_course.materials_count }} · студентов: {{ card_course.students_count }}
       </p>
-      <a class="stretched-link" href="{% url 'courses:detail' card_course.id %}">
+      <a class="stretched-link" href="{{ card_course.get_absolute_url }}">
         Открыть курс
       </a>
     </div>

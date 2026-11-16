@@ -1,6 +1,6 @@
 <nav class="navbar navbar-expand-lg bg-dark navbar-dark">
   <div class="container">
-    <a class="navbar-brand" href="{% url 'homepage:index' %}">Учебный портал</a>
+    <a class="navbar-brand" href="{% url 'homepage:index' %}">{{ portal_name }}</a>
     <div class="navbar-nav flex-row gap-3">
       <a class="nav-link" href="{% url 'courses:list' %}">Каталог курсов</a>
       <a class="nav-link" href="{% url 'materials:list' %}">Материалы</a>

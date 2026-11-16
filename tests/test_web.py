@@ -85,10 +85,17 @@ def test_import_matches_source_and_preserves_relations():
         for table, model in [
             ("courses", Course), ("students", Student), ("materials", Material),
         ]:
-            fields = [field.attname for field in model._meta.concrete_fields]
+            fields = [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
             sql = f"SELECT {', '.join(fields)} FROM {table} ORDER BY id"
-            records = model.objects.order_by("pk").values_list(*fields)
-            assert list(records) == db.execute(sql).fetchall()
+            expected = db.execute(sql).fetchall()
+            if model is Material:
+                index = fields.index("is_published")
+                fields[index] = "status"
+                expected = [
+                    (*row[:index], "published" if row[index] else "draft",
+                     *row[index + 1:]) for row in expected
+                ]
+            assert list(model.objects.order_by("pk").values_list(*fields)) == expected
 
 
 def test_material_crud_and_course_protection():
@@ -100,11 +107,66 @@ def test_material_crud_and_course_protection():
         title="Пример", category="lecture", publication_year=2026,
     )
     try:
-        material.is_published = True
-        material.save(update_fields=["is_published"])
-        assert course.materials.get(pk=material.pk).is_published
+        material.status = material.Status.PUBLISHED
+        material.save(update_fields=["status"])
+        assert course.materials.get(pk=material.pk).status == "published"
         with pytest.raises(ProtectedError):
             course.delete()
     finally:
         material.delete()
         course.delete()
+
+
+def test_student_access_depends_on_status_course_and_effective_year():
+    from django.db import transaction
+    from courses.models import Student
+    from materials.models import Material
+
+    with transaction.atomic():
+        students = Student.objects.in_bulk([1, 2])
+        junior, senior = students[1], students[2]
+        exam = Material.objects.get(pk=3)
+        exam.min_study_year = 1
+        exam.save()
+        exam.refresh_from_db()
+        assert exam.available_from_year == 3
+        junior_ids = Material.objects.available_to(junior).values_list("pk", flat=True)
+        assert list(junior_ids) == [1]
+        assert Material.objects.available_to(senior).filter(pk=exam.pk).exists()
+        for status in (Material.Status.ARCHIVED, Material.Status.DRAFT):
+            exam.status = status
+            exam.save()
+            assert not Material.objects.available_to(senior).filter(pk=exam.pk).exists()
+        senior.course.is_active = False
+        senior.course.save()
+        assert not Material.objects.available_to(senior).exists()
+        transaction.set_rollback(True)
+
+
+def test_course_slug_and_related_query_count():
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    from courses.models import Course
+    from materials.models import Material
+
+    course = Course.objects.get(pk=1)
+    response = Client().get(course.get_absolute_url())
+    assert response.status_code == 200 and course.name in response.content.decode()
+    with CaptureQueriesContext(connection) as queries:
+        names = [material.course.name for material in Material.objects.with_course()]
+    assert len(names) == 5 and len(queries) == 1
+
+
+def test_admin_filters_and_inlines():
+    from django.contrib.auth import get_user_model
+
+    client = Client()
+    user = get_user_model().objects.create_superuser(username="test-pr10")
+    client.force_login(user)
+    response = client.get(reverse("admin:materials_material_changelist"), {
+        "q": "Python", "status__exact": "published",
+    })
+    assert response.status_code == 200 and "Основы Python" in response.content.decode()
+    response = client.get(reverse("admin:courses_course_change", args=[1]))
+    assert "Основы Python" in response.content.decode()
+    assert "Анна Иванова" in response.content.decode()

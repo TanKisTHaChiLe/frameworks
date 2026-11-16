@@ -31,8 +31,18 @@
       </select>
     </div>
     <div class="col-md-4">
-      <label><input type="checkbox" name="published" value="1" {% if published %}checked{% endif %}>
-        Только опубликованные</label>
+      <label class="form-label" for="status">Статус</label>
+      <select class="form-select" id="status" name="status">
+        <option value="">Все статусы</option>
+        {% for code, label in statuses %}<option value="{{ code }}" {% if status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="student">Доступно студенту</label>
+      <select class="form-select" id="student" name="student">
+        <option value="">Весь каталог</option>
+        {% for person in students %}<option value="{{ person.pk }}" {% if student_id == person.pk|stringformat:"s" %}selected{% endif %}>{{ person.name }}</option>{% endfor %}
+      </select>
     </div>
     <div class="col-md-2">
       <button class="btn btn-primary w-100">Найти</button>

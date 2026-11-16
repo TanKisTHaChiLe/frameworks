@@ -44,12 +44,15 @@ class Material(models.Model):
     status = models.CharField(
         "статус", max_length=9, choices=Status.choices, default=Status.DRAFT,
     )
-    min_study_year = models.PositiveSmallIntegerField("минимальный год обучения", default=1)
+    min_study_year = models.PositiveSmallIntegerField(
+        "минимальный год обучения", default=1,
+    )
     available_from_year = models.GeneratedField(
         verbose_name="доступен с года обучения",
         expression=models.Case(
             models.When(category="exam", min_study_year__lt=3, then=models.Value(3)),
-            default=models.F("min_study_year"), output_field=models.PositiveSmallIntegerField(),
+            default=models.F("min_study_year"),
+            output_field=models.PositiveSmallIntegerField(),
         ),
         output_field=models.PositiveSmallIntegerField(), db_persist=True,
     )

@@ -3,23 +3,65 @@ from django.db import models
 from courses.models import Course
 
 
+class MaterialQuerySet(models.QuerySet):
+    def with_course(self):
+        return self.select_related("course")
+
+    def published(self):
+        return self.filter(status=Material.Status.PUBLISHED)
+
+    def available_to(self, student):
+        return self.published().filter(
+            course_id=student.course_id, course__is_active=True,
+            available_from_year__lte=student.study_year,
+        )
+
+    def search(self, text):
+        return self.filter(
+            models.Q(title__icontains=text) | models.Q(course__name__icontains=text),
+        )
+
+
 class Material(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Черновик"
+        PUBLISHED = "published", "Опубликован"
+        ARCHIVED = "archived", "В архиве"
+
+    objects = MaterialQuerySet.as_manager()
+
     class Category(models.TextChoices):
         LECTURE = "lecture", "Лекция"
         PRACTICE = "practice", "Практическое задание"
         EXAM = "exam", "Подготовка к экзамену"
 
     course = models.ForeignKey(
-        Course, on_delete=models.PROTECT, related_name="materials",
+        Course, on_delete=models.PROTECT, related_name="materials", verbose_name="курс",
     )
-    title = models.CharField(max_length=255, db_index=True)
-    category = models.CharField(max_length=8, choices=Category.choices)
-    publication_year = models.PositiveSmallIntegerField()
-    is_published = models.BooleanField(default=False)
-    min_study_year = models.PositiveSmallIntegerField(default=1)
+    title = models.CharField("название", max_length=255, db_index=True)
+    category = models.CharField("категория", max_length=8, choices=Category.choices)
+    publication_year = models.PositiveSmallIntegerField("год публикации")
+    status = models.CharField(
+        "статус", max_length=9, choices=Status.choices, default=Status.DRAFT,
+    )
+    min_study_year = models.PositiveSmallIntegerField("минимальный год обучения", default=1)
+    available_from_year = models.GeneratedField(
+        verbose_name="доступен с года обучения",
+        expression=models.Case(
+            models.When(category="exam", min_study_year__lt=3, then=models.Value(3)),
+            default=models.F("min_study_year"), output_field=models.PositiveSmallIntegerField(),
+        ),
+        output_field=models.PositiveSmallIntegerField(), db_persist=True,
+    )
 
     class Meta:
+        verbose_name = "материал"
+        verbose_name_plural = "материалы"
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=("draft", "published", "archived")),
+                name="material_status_valid",
+            ),
             models.CheckConstraint(
                 condition=models.Q(category__in=("lecture", "practice", "exam")),
                 name="material_category_valid",

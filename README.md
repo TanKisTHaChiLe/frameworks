@@ -57,7 +57,7 @@ JSON-файлов выполняется командой:
 python3 -m db.import_json
 ```
 
-## Веб-приложение после ПР10
+## Веб-приложение после ПР11
 
 Автор — Ланец Артем Николаевич, ЭФБО-02-24.
 
@@ -68,7 +68,7 @@ Django хранит данные в локальной базе `db.sqlite3`. М
 | --- | --- |
 | Course | id, уникальные name и slug, is_active |
 | Student | id, name, study_year (1–6), course → Course |
-| Material | id, title, category, publication_year (1900–2100), status, min_study_year (1–6), available_from_year, course → Course |
+| Material | id, title, category, publication_year (1900–2100), status, min_study_year (1–6), available_from_year, cover, course → Course |
 
 Обе связи с курсом обязательны. Обратные связи доступны через
 `course.students` и `course.materials`. Защита PROTECT сохраняет курс,
@@ -101,6 +101,22 @@ SQL-файлы и модуль `db` используются для воспро
 Для создания, изменения и удаления записей через `/admin/` создайте локального
 администратора командой `python manage.py createsuperuser`.
 
+## Формы ПР11
+
+В каталоге `/materials/` фильтры передаются через GET. Поиск, категория,
+статус, студент и год публикации сочетаются с сортировкой. Адрес страницы
+сохраняет условия при переходе к следующей порции результатов.
+
+После входа через `/admin/` вернитесь в каталог и нажмите «Добавить материал»
+или откройте `/materials/new/`. Создание требует права `materials.add_material`.
+В карточке материала доступны «Редактировать» и «В архив» для пользователей
+с правом `materials.change_material`. Архивная запись сохраняет карточку и
+исключается из подборки доступных студенту материалов.
+
+Форма принимает необязательную обложку PNG или JPEG. Файл сохраняется в
+`media/materials/`, в базе хранится путь. Для обновления проекта после ПР10
+установите зависимости из `requirements.txt` и выполните `python manage.py migrate`.
+
 ## Файлы
 
 - `models/courses.py` — класс `Course`, его материалы и студенты;
@@ -119,6 +135,7 @@ SQL-файлы и модуль `db` используются для воспро
 - [pr6-lanets.md](pr6-lanets.md) — отчёт по ПР6: шаблоны и статические файлы;
 - [pr7-lanets.md](pr7-lanets.md) — отчёт по ПР7: SQLite и SQL.
 - [pr9-lanets.md](pr9-lanets.md) — отчёт по ПР9.
+- [pr11-lanets.md](pr11-lanets.md) — отчёт по ПР11 с примерами форм и ошибок.
 - [pr10-lanets.md](pr10-lanets.md) — отчёт по ПР10 со снимками админки и SQL.
 
 ## Запуск и проверка

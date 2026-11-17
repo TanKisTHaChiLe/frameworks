@@ -1,10 +1,12 @@
 from django.contrib import admin
 
+from .forms import MaterialForm
 from .models import Material
 
 
 @admin.register(Material)
 class MaterialAdmin(admin.ModelAdmin):
+    form = MaterialForm
     list_display = ("title", "course", "category", "status", "publication_year")
     list_filter = ("status", "category", "course", "publication_year")
     search_fields = ("title", "course__name")

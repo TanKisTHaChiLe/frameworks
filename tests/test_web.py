@@ -170,3 +170,67 @@ def test_admin_filters_and_inlines():
     response = client.get(reverse("admin:courses_course_change", args=[1]))
     assert "Основы Python" in response.content.decode()
     assert "Анна Иванова" in response.content.decode()
+
+
+def test_material_forms_validate_save_cover_and_archive(tmp_path):
+    from io import BytesIO
+
+    from PIL import Image
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from django.contrib.auth import get_user_model
+    from django.test import override_settings
+    from materials.models import Material
+
+    client = Client(enforce_csrf_checks=True)
+    user = get_user_model().objects.create_superuser(username="forms-editor")
+    client.force_login(user)
+    new = reverse("materials:create")
+    assert client.get(new).status_code == 200
+    data = dict(title="  Новая   лекция ", course=1, category="lecture",
+                status="published", publication_year=2025, min_study_year=1)
+    assert client.post(new, data).status_code == 403
+    data["csrfmiddlewaretoken"] = client.cookies["csrftoken"].value
+    before = Material.objects.count()
+    for changes, error in [
+        ({"title": ""}, "Обязательное поле"),
+        ({"course": 3}, "завершённого курса"),
+        ({"publication_year": 2099}, "будущего года"),
+        ({"cover": SimpleUploadedFile("bad.png", b"invalid")}, "изображение"),
+    ]:
+        response = client.post(new, {**data, **changes})
+        assert error in response.content.decode()
+        assert Material.objects.count() == before
+
+    stream = BytesIO()
+    Image.new("RGB", (10, 10), "navy").save(stream, "PNG")
+    with override_settings(MEDIA_ROOT=tmp_path):
+        image = SimpleUploadedFile("cover.png", stream.getvalue(), "image/png")
+        response = client.post(new, {**data, "cover": image})
+        material = Material.objects.get(title="Новая лекция")
+        assert response.status_code == 302 and material.cover.storage.exists(
+            material.cover.name
+        )
+        assert material.cover.url in client.get(response.url).content.decode()
+        edit = reverse("materials:edit", args=[material.pk])
+        assert material.title in client.get(edit).content.decode()
+        assert client.post(edit, {**data, "title": "Правка"}).status_code == 302
+        material.refresh_from_db()
+        assert material.title == "Правка" and material.cover
+        archive = reverse("materials:archive", args=[material.pk])
+        assert client.get(archive).status_code == 405
+        assert client.post(archive, data).status_code == 302
+        material.refresh_from_db()
+        assert material.status == Material.Status.ARCHIVED
+        assert client.get(reverse("materials:edit", args=[999])).status_code == 404
+        missing = reverse("materials:archive", args=[999])
+        assert client.post(missing, data).status_code == 404
+        material.delete()
+
+
+def test_invalid_filter_and_anonymous_writes():
+    client = Client()
+    response = client.get("/materials/", {"year": "abc", "student": "missing"})
+    assert response.status_code == 200
+    assert "errorlist" in response.content.decode()
+    assert "Материалы не найдены" in response.content.decode()
+    assert client.post("/materials/1/archive/").status_code == 302

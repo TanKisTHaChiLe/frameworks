@@ -1,3 +1,4 @@
+from django.core.validators import FileExtensionValidator
 from django.db import models
 
 from courses.models import Course
@@ -46,6 +47,10 @@ class Material(models.Model):
     )
     min_study_year = models.PositiveSmallIntegerField(
         "минимальный год обучения", default=1,
+    )
+    cover = models.ImageField(
+        "обложка", upload_to="materials/%Y/%m/", blank=True,
+        validators=[FileExtensionValidator(["png", "jpg", "jpeg"])],
     )
     available_from_year = models.GeneratedField(
         verbose_name="доступен с года обучения",

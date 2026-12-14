@@ -1,0 +1,12 @@
+{% extends "homepage/base.html" %}
+{% block content %}
+  <h1>{{ title_page }}</h1>
+  <dl>
+    <dt>Логин</dt><dd>{{ object.username }}</dd>
+    <dt>Имя для отображения</dt><dd>{{ object.get_display_name }}</dd>
+    <dt>Электронная почта</dt><dd>{{ object.email|default:"Не указана" }}</dd>
+  </dl>
+  <h2 class="h4">Редактирование профиля</h2>
+  {% include "users/form_body.html" with submit_label="Сохранить профиль" %}
+  <a class="d-inline-block mt-3" href="{% url 'users:password_change' %}">Сменить пароль</a>
+{% endblock %}

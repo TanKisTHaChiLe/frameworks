@@ -234,3 +234,168 @@ def test_invalid_filter_and_anonymous_writes():
     assert "errorlist" in response.content.decode()
     assert "Материалы не найдены" in response.content.decode()
     assert client.post("/materials/1/archive/").status_code == 302
+
+
+def test_account_registration_profile_and_password_change():
+    from django.contrib.auth import get_user_model
+
+    client = Client()
+    password = "Notebook-glacier-7041"
+    new_password = "Cardamom-blueprint-9327"
+    register = reverse("users:register")
+    profile = reverse("users:profile")
+    data = {
+        "username": "pr14-profile",
+        "display_name": "  Анна   Иванова  ",
+        "email": "ANNA@example.test",
+        "password1": password,
+        "password2": password,
+    }
+    assert client.get(profile).url.endswith(f"?next={profile}")
+    invalid = client.post(register, {**data, "password2": "mismatch"})
+    assert "password2" in invalid.context_data["form"].errors
+    response = client.post(register, data)
+    assert response.url == reverse("users:register_done")
+    duplicate = client.post(register, {**data, "username": "pr14-duplicate"})
+    assert "email" in duplicate.context_data["form"].errors
+
+    login = reverse("users:login")
+    assert client.post(login, {
+        "username": data["username"], "password": password, "next": profile,
+    }).url == profile
+    assert "Анна Иванова" in client.get(profile).content.decode()
+    assert client.post(profile, {
+        "display_name": "Анна", "email": "anna2@example.test",
+        "username": "renamed", "is_staff": True,
+    }).url == profile
+    user = get_user_model().objects.get(username=data["username"])
+    assert user.display_name == "Анна" and user.email == "anna2@example.test"
+    assert not user.is_staff
+
+    assert client.post(reverse("users:password_change"), {
+        "old_password": password,
+        "new_password1": new_password,
+        "new_password2": new_password,
+    }).url == reverse("users:password_change_done")
+    assert client.get(profile).status_code == 200
+    logout = reverse("users:logout")
+    assert client.get(logout).status_code == 405
+    assert client.post(logout).url == reverse("homepage:index")
+    assert client.get(profile).status_code == 302
+    assert client.login(username=user.username, password=new_password)
+
+
+def test_password_reset_writes_email_and_accepts_token_once(tmp_path):
+    import re
+    from email import policy
+    from email.parser import BytesParser
+    from urllib.parse import urlsplit
+
+    from django.contrib.auth import get_user_model
+    from django.test import override_settings
+
+    user = get_user_model().objects.create_user(
+        "pr14-reset", "reset@example.test", "Treeline-emerald-9352",
+    )
+    client = Client()
+    reset = reverse("users:password_reset")
+    with override_settings(EMAIL_FILE_PATH=tmp_path):
+        unknown = client.post(reset, {"email": "unknown@example.test"})
+        assert unknown.url == reverse("users:password_reset_done")
+        assert not list(tmp_path.iterdir())
+        response = client.post(reset, {"email": user.email})
+    assert response.url == unknown.url
+    mail_file, = tmp_path.iterdir()
+    message = BytesParser(policy=policy.default).parsebytes(mail_file.read_bytes())
+    assert message["To"] == user.email
+    url = re.search(r"https?://\S+", message.get_payload(decode=True).decode())
+    reset_link = urlsplit(url.group()).path
+    form_url = client.get(reset_link).url
+    password = "Museum-sunrise-5723"
+    assert client.post(form_url, {
+        "new_password1": password, "new_password2": password,
+    }).url == reverse("users:password_reset_complete")
+    assert not client.get(reset_link).context_data["validlink"]
+    assert client.login(username=user.username, password=password)
+
+
+def test_material_ownership_filters_and_manager_permissions(tmp_path):
+    from io import BytesIO
+
+    from PIL import Image
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.models import Group, Permission
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from django.test import override_settings
+
+    from materials.models import Material
+
+    users = get_user_model().objects
+    author = users.create_user("pr14-author")
+    other = users.create_user("pr14-other")
+    first = Client()
+    second = Client()
+    first.force_login(author)
+    second.force_login(other)
+    new = reverse("materials:create")
+    mine = reverse("materials:mine")
+    data = {
+        "title": "Личный учебный материал", "course": 1, "category": "lecture",
+        "publication_year": 2024, "status": "draft", "min_study_year": 1,
+        "owner": other.pk,
+    }
+    assert Client().get(mine).status_code == 302
+    assert Client().get(new).status_code == 302
+    redirect_url = first.post(new, data).url
+    material = Material.objects.get(title=data["title"])
+    assert material.owner == author
+    detail = reverse("materials:detail", args=[material.pk])
+    edit = reverse("materials:edit", args=[material.pk])
+    archive = reverse("materials:archive", args=[material.pk])
+    try:
+        assert redirect_url == detail
+        assert first.get(detail).status_code == 200
+        assert first.get(edit).status_code == 200
+        assert data["title"] in first.get(mine, {"status": "draft"}).content.decode()
+        filtered = second.get(mine, {"q": data["title"]})
+        assert filtered.context_data["paginator"].count == 0
+        for path in (detail, edit):
+            assert second.get(path).status_code == 404
+        assert second.post(edit, data).status_code == 404
+        assert second.post(archive).status_code == 404
+        assert Client().get(detail).status_code == 404
+        assert data["title"] not in second.get("/courses/1/").content.decode()
+
+        image = BytesIO()
+        Image.new("RGB", (10, 10), "navy").save(image, "PNG")
+        with override_settings(MEDIA_ROOT=tmp_path):
+            cover = SimpleUploadedFile("draft.png", image.getvalue(), "image/png")
+            assert first.post(edit, {**data, "cover": cover}).url == detail
+            material.refresh_from_db()
+            response = first.get(material.cover.url)
+            assert b"".join(response.streaming_content) == image.getvalue()
+            assert second.get(material.cover.url).status_code == 404
+            assert Client().get(material.cover.url).status_code == 404
+
+        group = Group.objects.get(name="Менеджеры материалов")
+        other.groups.add(group)
+        assert second.get(edit).status_code == 200
+        assert "Менеджер материалов" in second.get("/").content.decode()
+        other.groups.remove(group)
+        assert second.get(edit).status_code == 404
+        permission = Permission.objects.get(
+            content_type__app_label="materials", codename="archive_any_material",
+        )
+        other.user_permissions.add(permission)
+        assert second.post(archive).url == detail
+        material.refresh_from_db()
+        assert material.status == Material.Status.ARCHIVED and material.owner == author
+        other.user_permissions.remove(permission)
+        assert second.post(archive).status_code == 404
+
+        assert first.post(edit, {**data, "status": "published"}).url == detail
+        assert Client().get(detail).status_code == 200
+        assert second.get(edit).status_code == 404
+        assert first.post(archive).url == detail
+    finally:
+        material.delete()

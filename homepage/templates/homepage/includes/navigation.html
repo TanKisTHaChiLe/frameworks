@@ -1,10 +1,24 @@
 <nav class="navbar navbar-expand-lg bg-dark navbar-dark">
   <div class="container">
     <a class="navbar-brand" href="{% url 'homepage:index' %}">{{ portal_name }}</a>
-    <div class="navbar-nav flex-row gap-3">
+    <div class="navbar-nav flex-row flex-wrap gap-3">
       <a class="nav-link" href="{% url 'courses:list' %}">Каталог курсов</a>
       <a class="nav-link" href="{% url 'materials:list' %}">Материалы</a>
       <a class="nav-link" href="{% url 'courses:statistics' %}">Статистика</a>
+      {% if user.is_authenticated %}
+        <a class="nav-link" href="{% url 'materials:mine' %}">Мои материалы</a>
+        <a class="nav-link" href="{% url 'users:profile' %}">{{ user.get_display_name }}</a>
+        {% if is_material_manager %}
+          <span class="navbar-text">Менеджер материалов</span>
+        {% endif %}
+        <form method="post" action="{% url 'users:logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-link nav-link">Выйти</button>
+        </form>
+      {% else %}
+        <a class="nav-link" href="{% url 'users:login' %}">Войти</a>
+        <a class="nav-link" href="{% url 'users:register' %}">Регистрация</a>
+      {% endif %}
     </div>
   </div>
 </nav>

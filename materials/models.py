@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.validators import FileExtensionValidator
 from django.db import models
 
@@ -10,6 +11,32 @@ class MaterialQuerySet(models.QuerySet):
 
     def published(self):
         return self.filter(status=Material.Status.PUBLISHED)
+
+    def public(self):
+        return self.filter(models.Q(owner__isnull=True) |
+                           models.Q(status=Material.Status.PUBLISHED))
+
+    def visible_to(self, user):
+        if not user.is_authenticated:
+            return self.public()
+        if user.has_perm("materials.view_material") or user.has_perm(
+            "materials.change_material"
+        ) or user.has_perm("materials.archive_any_material"):
+            return self
+        return self.filter(models.Q(owner=user) | models.Q(owner__isnull=True) |
+                           models.Q(status=Material.Status.PUBLISHED))
+
+    def editable_by(self, user):
+        return self if user.has_perm("materials.change_material") else self.filter(
+            owner=user,
+        )
+
+    def archivable_by(self, user):
+        if user.has_perm("materials.archive_any_material"):
+            return self
+        if user.has_perm("materials.change_material"):
+            return self.filter(models.Q(owner=user) | models.Q(owner__isnull=True))
+        return self.filter(owner=user)
 
     def available_to(self, student):
         return self.published().filter(
@@ -39,6 +66,10 @@ class Material(models.Model):
     course = models.ForeignKey(
         Course, on_delete=models.PROTECT, related_name="materials", verbose_name="курс",
     )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="materials", verbose_name="автор",
+    )
     title = models.CharField("название", max_length=255, db_index=True)
     category = models.CharField("категория", max_length=8, choices=Category.choices)
     publication_year = models.PositiveSmallIntegerField("год публикации")
@@ -65,6 +96,7 @@ class Material(models.Model):
     class Meta:
         verbose_name = "материал"
         verbose_name_plural = "материалы"
+        permissions = [("archive_any_material", "Может архивировать любые материалы")]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(status__in=("draft", "published", "archived")),
@@ -86,3 +118,14 @@ class Material(models.Model):
 
     def __str__(self):
         return self.title
+
+    def editable_by(self, user):
+        return user.is_authenticated and (
+            self.owner_id == user.pk or user.has_perm("materials.change_material")
+        )
+
+    def archivable_by(self, user):
+        return user.is_authenticated and (
+            self.owner_id == user.pk or user.has_perm("materials.archive_any_material")
+            or (self.owner_id is None and user.has_perm("materials.change_material"))
+        )

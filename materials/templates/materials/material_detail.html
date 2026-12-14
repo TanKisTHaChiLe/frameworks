@@ -14,14 +14,17 @@
       <dt class="col-sm-4">Категория</dt><dd class="col-sm-8">{{ material.get_category_display }}</dd>
       <dt class="col-sm-4">Год публикации</dt><dd class="col-sm-8">{{ material.publication_year }}</dd>
       <dt class="col-sm-4">Доступ с</dt><dd class="col-sm-8">{{ material.available_from_year }}-го года обучения</dd>
+      {% if material.owner and can_edit %}
+        <dt class="col-sm-4">Автор</dt><dd class="col-sm-8">{{ material.owner.get_display_name }}</dd>
+      {% endif %}
     </dl>
   </div>
 </article>
 <div class="d-flex gap-2 mt-3">
-  {% if perms.materials.change_material %}
+  {% if can_edit %}
     <a href="{% url 'materials:edit' material.id %}" class="btn btn-outline-primary">Редактировать</a>
   {% endif %}
-  {% if perms.materials.change_material and material.status != 'archived' %}
+  {% if can_archive and material.status != 'archived' %}
   <form method="post" action="{% url 'materials:archive' material.id %}">
     {% csrf_token %}<button class="btn btn-outline-secondary">В архив</button>
   </form>

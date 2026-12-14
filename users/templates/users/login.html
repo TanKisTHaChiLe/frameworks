@@ -1,0 +1,9 @@
+{% extends "users/form.html" %}
+{% block content %}
+  <h1>Вход на портал</h1>
+  {% include "users/form_body.html" with submit_label="Войти" %}
+  <div class="d-flex flex-wrap gap-3 mt-3">
+    <a href="{% url 'users:password_reset' %}">Забыли пароль?</a>
+    <a href="{% url 'users:register' %}">Зарегистрироваться</a>
+  </div>
+{% endblock %}

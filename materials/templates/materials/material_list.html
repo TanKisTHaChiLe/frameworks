@@ -5,7 +5,7 @@
   <h1 class="mb-0">{{ title_page }}</h1>
   <span class="text-secondary">Всего: {{ page_obj.paginator.count }}</span>
 </div>
-{% if perms.materials.add_material %}
+{% if user.is_authenticated %}
   <a class="btn btn-primary mb-3" href="{% url 'materials:create' %}">Добавить материал</a>
 {% endif %}
 <form class="card card-body mb-4" method="get">

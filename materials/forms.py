@@ -45,8 +45,8 @@ class MaterialFilterForm(BootstrapFields, forms.Form):
                  ("course", "По курсу")],
     )
 
-    def results(self):
-        materials = Material.objects.with_course()
+    def results(self, materials):
+        materials = materials.with_course()
         if not self.is_valid():
             return materials.none()
         data = self.cleaned_data
@@ -79,6 +79,15 @@ class MaterialForm(BootstrapFields, forms.ModelForm):
             "title": forms.TextInput(attrs={"placeholder": "Название материала"}),
         }
         help_texts = {"cover": "Необязательное изображение в формате PNG или JPEG."}
+
+    def __init__(self, *args, allow_archiving=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not allow_archiving and self.instance.status != Material.Status.ARCHIVED:
+            status = self.fields["status"]
+            status.choices = [
+                (value, label) for value, label in status.choices
+                if value != Material.Status.ARCHIVED
+            ]
 
     def clean_title(self):
         return " ".join(self.cleaned_data["title"].split())

@@ -1,0 +1,6 @@
+{% extends "homepage/base.html" %}
+{% block content %}
+  <h1>{% firstof title_page title %}</h1>
+  <p>{{ message }}</p>
+  {% if link_name %}<a class="btn btn-primary" href="{% url link_name %}">{{ link_label }}</a>{% endif %}
+{% endblock %}

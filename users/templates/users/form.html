@@ -1,0 +1,6 @@
+{% extends "homepage/base.html" %}
+{% block content %}
+  {% firstof title_page title as heading %}
+  <h1>{{ heading }}</h1>
+  {% include "users/form_body.html" %}
+{% endblock %}

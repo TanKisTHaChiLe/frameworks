@@ -7,7 +7,10 @@ from .models import Course
 
 def course_counts():
     return Course.objects.annotate(
-        materials_count=Count("materials", distinct=True),
+        materials_count=Count(
+            "materials", filter=Q(materials__in=Material.objects.public()),
+            distinct=True,
+        ),
         students_count=Count("students", distinct=True),
     )
 
@@ -30,7 +33,9 @@ def course_detail(request, course_id=None, slug=None):
         return render(request, "homepage/404.html", {"object_name": "Курс"}, status=404)
     return render(request, "courses/course_detail.html", {
         "course": course,
-        "materials": course.materials.order_by("title", "id").values("id", "title"),
+        "materials": course.materials.public().order_by("title", "id").values(
+            "id", "title",
+        ),
         "students": course.students.order_by("name", "id").values("name", "study_year"),
     })
 
@@ -46,7 +51,7 @@ def statistics(request):
             distinct=True,
         ),
     ).filter(materials_count__gte=minimum).order_by("-materials_count", "name")
-    totals = Material.objects.aggregate(
+    totals = Material.objects.public().aggregate(
         total=Count("id"),
         published=Count("id", filter=Q(status=Material.Status.PUBLISHED)),
         drafts=Count("id", filter=Q(status=Material.Status.DRAFT)),

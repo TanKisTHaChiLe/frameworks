@@ -45,3 +45,26 @@ body {
   color: #526176;
   text-decoration: none;
 }
+
+.account-form {
+  max-width: 38rem;
+}
+
+.account-form label {
+  display: block;
+  margin-bottom: .25rem;
+  font-weight: 600;
+}
+
+.account-form input:not([type="hidden"]) {
+  width: 100%;
+  padding: .375rem .75rem;
+  border: 1px solid #adb5bd;
+  border-radius: .375rem;
+}
+
+.account-form .helptext {
+  display: block;
+  margin-top: .25rem;
+  color: #495057;
+}

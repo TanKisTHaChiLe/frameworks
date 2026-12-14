@@ -13,4 +13,9 @@ class MaterialAdmin(admin.ModelAdmin):
     ordering = ("-publication_year", "title", "id")
     list_select_related = ("course",)
     autocomplete_fields = ("course",)
-    readonly_fields = ("available_from_year",)
+    readonly_fields = ("available_from_year", "owner")
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.owner = request.user
+        super().save_model(request, obj, form, change)

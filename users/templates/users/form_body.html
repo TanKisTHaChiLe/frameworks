@@ -1,0 +1,6 @@
+<form method="post" class="card card-body mt-3 account-form">
+  {% csrf_token %}
+  {{ form.as_p }}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <div><button class="btn btn-primary">{{ submit_label }}</button></div>
+</form>

@@ -1,10 +1,14 @@
 """Представления главной и служебных страниц."""
 
 from django.shortcuts import render
+from django.views.generic import TemplateView
+
+from learning_portal.mixins import DataMixin
 
 
-def index(request):
-    return render(request, "homepage/index.html")
+class HomeView(DataMixin, TemplateView):
+    template_name = "homepage/index.html"
+    title_page = "Система учёта учебных материалов"
 
 
 def page_not_found(request, exception):

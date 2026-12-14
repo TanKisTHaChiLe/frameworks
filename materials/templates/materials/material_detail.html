@@ -1,13 +1,11 @@
 {% extends "homepage/base.html" %}
 
-{% block title %}{{ material.title }}{% endblock %}
-
 {% block content %}
 <a class="back-link" href="{% url 'materials:list' %}">← Все материалы</a>
 <article class="card detail-card mt-3">
   <div class="card-body p-4">
     {% include "materials/includes/status_badge.html" %}
-    <h1 class="mt-3">{{ material.title }}</h1>
+    <h1 class="mt-3">{{ title_page }}</h1>
     {% if material.cover %}
       <img class="img-fluid mb-3" style="max-height: 20rem" src="{{ material.cover.url }}" alt="Обложка материала «{{ material.title }}»">
     {% endif %}
@@ -19,14 +17,14 @@
     </dl>
   </div>
 </article>
-{% if perms.materials.change_material %}
 <div class="d-flex gap-2 mt-3">
-  <a href="{% url 'materials:edit' material.id %}" class="btn btn-outline-primary">Редактировать</a>
-  {% if material.status != 'archived' %}
+  {% if perms.materials.change_material %}
+    <a href="{% url 'materials:edit' material.id %}" class="btn btn-outline-primary">Редактировать</a>
+  {% endif %}
+  {% if perms.materials.change_material and material.status != 'archived' %}
   <form method="post" action="{% url 'materials:archive' material.id %}">
     {% csrf_token %}<button class="btn btn-outline-secondary">В архив</button>
   </form>
   {% endif %}
 </div>
-{% endif %}
 {% endblock %}

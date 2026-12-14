@@ -1,7 +1,6 @@
 {% extends "homepage/base.html" %}
-{% block title %}{% if material %}Редактирование материала{% else %}Новый материал{% endif %}{% endblock %}
 {% block content %}
-<h1>{% if material %}Редактирование материала{% else %}Новый материал{% endif %}</h1>
+<h1>{{ title_page }}</h1>
 <form method="post" enctype="multipart/form-data" class="card card-body mt-3">
   {% csrf_token %}
   {% include "materials/includes/form_fields.html" %}
